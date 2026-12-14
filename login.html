@@ -1,29 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<<<<<<< Updated upstream
-    <meta charset="UTF-8">
-    <title>Fit Flow login page</title>
-    <style>
-        body {
-            margin: 0; /* Removes default browser scrollbars */
-        }
-
-        .middle {
-            display: grid;
-            place-items: center;
-            min-height: 100vh;
-            text-align: center; 
-        }
-    </style>
-</head>
-<body>
-    <div class="middle">
-        <p>Something</p>
-    </div>
-</body>
-</html>
-=======
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>FitFlow — Sign in</title>
 <style>
@@ -40,6 +17,15 @@
 label{display:block;font-size:12px;font-weight:700;margin:18px 0 8px}input{width:100%;border:1px solid var(--line);border-radius:11px;padding:15px 14px;font-size:14px;outline:none}input:focus{border-color:#879d5c;box-shadow:0 0 0 3px #c8f16955}.row{display:flex;justify-content:space-between;align-items:center;font-size:12px;margin:16px 0 22px;color:var(--muted)}.row a,.signup a{color:#526d2e;text-decoration:none;font-weight:700}.remember{display:flex;gap:8px;align-items:center}.remember input{width:14px;height:14px;accent-color:#6f8c3e}
 button{border:0;background:var(--ink);color:#fff;padding:16px;border-radius:11px;width:100%;font-weight:750;font-size:14px;cursor:pointer}button:hover{background:#47533b}.divider{display:flex;align-items:center;gap:12px;color:#a1a59d;font-size:11px;margin:24px 0}.divider:before,.divider:after{content:"";height:1px;background:var(--line);flex:1}.google{background:#fff;color:#30332d;border:1px solid var(--line)}.signup{text-align:center;color:var(--muted);font-size:12px;margin-top:26px}.note{font-size:10px;color:#a0a49c;margin-top:28px;line-height:1.5}
 @media(max-width:760px){.shell{grid-template-columns:1fr}.visual{min-height:260px;padding:28px}.visual h2{font-size:42px;max-width:300px}.visual p{display:none}.orb{width:220px;height:260px;right:-55px;top:50px}.orb:before{width:110px;height:190px;left:50px;top:40px}.orb:after{width:55px;height:55px;border-width:13px}.formside{padding:42px 28px}}
+
+/* ===== FitFlow fixes 2026-12-14 (see REPORT.md) ===== */
+/* F8: the headline and paragraph sit above the decorative shape (z-index needs position) */
+.visual h2,.visual p{position:relative}
+@media(max-width:760px){
+/* F4: links are at least 44px tall; F5: no text smaller than 12px on phones */
+.eyebrow,.divider,.note{font-size:12px}
+.row a,.signup a{display:inline-flex;align-items:center;min-height:44px}
+}
 </style></head>
 <body><main class="shell">
 <section class="visual"><div class="brand">fit<span>flow</span>.</div><div class="orb"></div><div><h2>Find your fit.<br>Feel like you.</h2><p>Your personal style starts here. Discover outfits that move with your mood, your plans, and your day.</p></div></section>
@@ -50,4 +36,3 @@ button{border:0;background:var(--ink);color:#fff;padding:16px;border-radius:11px
 <div class="row"><label class="remember"><input type="checkbox"> Remember me</label><a href="#">Forgot password?</a></div>
 <button type="submit">Sign in</button></form><div class="divider">OR</div><button class="google" type="button" onclick="alert('Connect Google OAuth to enable this option.')">Continue with Google</button><p class="signup">New to FitFlow? <a href="#">Create an account</a></p><p class="note">By continuing, you agree to FitFlow's Terms of Service and Privacy Policy.</p></section>
 </main></body></html>
->>>>>>> Stashed changes

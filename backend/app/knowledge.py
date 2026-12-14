@@ -1,0 +1,32 @@
+"""Style notes FitFlow retrieves (the 'R' in RAG). They are embedded into the
+style_notes collection at startup and the closest ones go into Gemini's prompt."""
+
+STYLE_NOTES = [
+    ("Interview", "For most interviews, aim one step dressier than the team's daily dress code. Clean, pressed, well-fitting pieces matter more than brand."),
+    ("Business casual", "Business casual: collared shirt, blouse or fine knit with chinos, tailored trousers or a knee-length skirt; loafers, clean leather sneakers or low boots. No athletic wear."),
+    ("Smart casual", "Smart casual mixes one polished piece (blazer, crisp shirt, loafers) with relaxed pieces (dark jeans, knit)."),
+    ("Semi-formal", "Semi-formal: suit or blazer with trousers, cocktail or midi dress, dress shoes. Darker colors read more formal in the evening."),
+    ("Formal", "Formal or black tie: dark suit or tuxedo, floor-length or elegant cocktail dress, polished dress shoes."),
+    ("Wedding guest", "Wedding guests should avoid white, ivory and anything that competes with the couple. Check the invitation's dress code."),
+    ("Neutral base", "Neutrals (navy, white, gray, beige, black, denim) go with almost everything; build around them and add one accent color."),
+    ("Complementary colors", "Complementary colors sit opposite on the color wheel (blue and orange, red and green, purple and yellow). They create energy; keep one dominant."),
+    ("Analogous colors", "Analogous colors sit next to each other (blue, teal, green). They look calm and cohesive."),
+    ("Contrast", "Mixing one light and one dark piece adds contrast. All-dark or all-light outfits feel softer; add texture to keep them interesting."),
+    ("Three-color rule", "Most balanced outfits use at most three colors, counting neutrals. More than three bright colors can feel loud."),
+    ("Hot weather", "Above about 26°C choose breathable natural fibers like cotton and linen, looser fits and lighter colors. Avoid wool and heavy synthetics."),
+    ("Dark colors in sun", "Black and dark colors absorb more heat in direct sun; light colors reflect it and stay cooler."),
+    ("Cold weather", "Below about 12°C wear layers: a base layer, a warm mid layer such as wool or fleece, and a wind-resistant outer layer you can remove indoors."),
+    ("Changing weather", "When the temperature swings during the day, add a layer that is easy to take off, such as a cardigan, overshirt or light jacket."),
+    ("Rain", "In rain, avoid suede, untreated leather and silk. Choose waterproof outerwear and closed shoes with grip."),
+    ("Wind", "In strong wind, skip loose skirts and wide hats; a fitted outer layer keeps you warm."),
+    ("Denim", "Dark, clean denim dresses up well; light or distressed denim reads casual."),
+    ("Leather", "Leather is durable and smart but traps heat and can be damaged by heavy rain without treatment."),
+    ("Wool", "Wool keeps you warm even when slightly damp and resists odor; it can itch, so a cotton layer underneath helps."),
+    ("Shoes set formality", "Shoes change the formality of an outfit fastest: sneakers relax it, loafers or oxfords lift it."),
+    ("Accessories", "A belt that matches your shoes, a simple watch or one statement piece finishes a look. Accessories are optional."),
+    ("Comfort", "For long days on your feet, prioritize broken-in shoes, stretch fabrics and breathable layers."),
+    ("Modest dressing", "Modest outfits can use longer hemlines, looser fits, higher necklines and layering pieces such as long cardigans or wide-leg trousers."),
+    ("Workout", "For workouts choose moisture-wicking synthetics or merino, supportive athletic shoes, and avoid cotton for heavy sweating."),
+    ("Date", "For a date, wear something you feel confident and comfortable in; one standout piece is enough."),
+    ("Class", "For class, comfortable casual pieces and shoes you can walk in all day work best; bring a layer for cold classrooms."),
+]

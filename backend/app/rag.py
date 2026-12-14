@@ -159,7 +159,8 @@ def answer(user: dict, message: str, conversation_id: str | None = None, event_i
             "weather": wx,
             "profile": {k: user.get("profile", {}).get(k) for k in ("styles", "modesty", "notes", "sizes")},
             "settings": {k: prefs.get(k) for k in ("accessories", "accessory_types", "favorite_colors", "avoid_colors",
-                                                   "priority", "use_weather", "use_color", "color_mode", "use_trends")},
+                                                   "priority", "use_weather", "use_color", "color_mode", "use_trends",
+                                                   "temp_unit", "speed_unit", "time_format", "length_unit")},
             "closet": [public_item(h) | {"match": round(h["score"], 3)} for h in hits]
                       + [public_item(i) for i in stylist.wearable(items) if str(i["_id"]) not in {str(h["_id"]) for h in hits}][:20],
             "style_notes": [n["text"] for n in notes],
@@ -195,7 +196,7 @@ def answer(user: dict, message: str, conversation_id: str | None = None, event_i
         else:
             reply = f"I couldn't complete an outfit for {what} ({code}) from what's clean right now."
         if wx:
-            reply += " " + W.describe(wx)
+            reply += " " + W.describe(wx, prefs)
         if missing:
             reply += " You're missing: " + ", ".join(m["suggestion"] for m in missing) + "; I added a few places to look."
     if adj["shift"] and not (last and adj["swap"]):

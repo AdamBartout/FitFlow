@@ -86,6 +86,7 @@ export type Prefs = {
   accessories: boolean; accessory_types: string[]; use_weather: boolean; use_fabric: boolean; use_color: boolean;
   use_color_heat: boolean; color_mode: 'strict' | 'gentle'; use_trends: boolean; priority: 'comfort' | 'balance' | 'appearance';
   favorite_colors: string[]; avoid_colors: string[]; brands: string[]; excluded_brands: string[]; budget: number | null;
+  temp_unit: 'C' | 'F'; speed_unit: 'kmh' | 'mph'; time_format: '12h' | '24h'; length_unit: 'cm' | 'in';
 };
 export type User = { id: string; email: string; name: string; onboarded: boolean; prefs: Prefs;
   profile: { city?: string | null; height_cm?: number | null; sizes?: Record<string, string>; styles?: string[]; modesty?: string | null; notes?: string | null } };

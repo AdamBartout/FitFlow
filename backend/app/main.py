@@ -27,6 +27,7 @@ DEFAULT_PREFS = {
     "use_color_heat": True, "color_mode": "gentle", "use_trends": False, "priority": "balance",
     "favorite_colors": [], "avoid_colors": [], "brands": ["Zara", "H&M", "Nike", "Adidas"], "excluded_brands": [],
     "budget": None, "default_dress_code": "casual",
+    "temp_unit": "C", "speed_unit": "kmh", "time_format": "24h", "length_unit": "cm",
 }
 
 
@@ -146,6 +147,10 @@ class Prefs(BaseModel):
     excluded_brands: list[str] | None = None
     budget: float | None = None
     default_dress_code: str | None = None
+    temp_unit: Literal["C", "F"] | None = None
+    speed_unit: Literal["kmh", "mph"] | None = None
+    time_format: Literal["12h", "24h"] | None = None
+    length_unit: Literal["cm", "in"] | None = None
 
 
 class ProfileUpdate(BaseModel):

@@ -52,6 +52,17 @@ export default function Settings() {
         <Segmented value={p.priority} onChange={(v) => update({ priority: v })} options={[{ value: 'comfort', label: 'Comfort' }, { value: 'balance', label: 'Balance' }, { value: 'appearance', label: 'Appearance' }]} />
       </Card>
       <Card>
+        <Text style={s.h2}>Units</Text>
+        <Text style={[s.label, { marginTop: space(1) }]}>Temperature</Text>
+        <Segmented value={p.temp_unit} onChange={(v) => update({ temp_unit: v })} options={[{ value: 'F', label: 'Fahrenheit (°F)' }, { value: 'C', label: 'Celsius (°C)' }]} />
+        <Text style={[s.label, { marginTop: space(4) }]}>Wind speed</Text>
+        <Segmented value={p.speed_unit} onChange={(v) => update({ speed_unit: v })} options={[{ value: 'mph', label: 'mph' }, { value: 'kmh', label: 'km/h' }]} />
+        <Text style={[s.label, { marginTop: space(4) }]}>Time</Text>
+        <Segmented value={p.time_format} onChange={(v) => update({ time_format: v })} options={[{ value: '12h', label: '12-hour (6:30 PM)' }, { value: '24h', label: '24-hour (18:30)' }]} />
+        <Text style={[s.label, { marginTop: space(4) }]}>Height</Text>
+        <Segmented value={p.length_unit} onChange={(v) => update({ length_unit: v })} options={[{ value: 'in', label: 'Inches' }, { value: 'cm', label: 'Centimeters' }]} />
+      </Card>
+      <Card>
         <Text style={s.h2}>Accessories</Text>
         <ToggleRow label="Include accessories" hint="When off, FitFlow never adds or asks about them." value={p.accessories} onChange={(v) => update({ accessories: v })} />
         {p.accessories ? (

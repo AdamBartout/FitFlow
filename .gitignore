@@ -1,0 +1,13 @@
+# Secrets
+.env
+backend/.env
+mobile/.env
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# OS
+.DS_Store

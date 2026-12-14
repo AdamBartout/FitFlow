@@ -1,0 +1,47 @@
+{
+  "expo": {
+    "name": "FitFlow",
+    "slug": "fitflow",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.fitflow.mobile",
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "FitFlow uses your photos to add clothing to your digital closet.",
+        "NSCameraUsageDescription": "FitFlow uses the camera to photograph clothing for your digital closet."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "app.fitflow.mobile"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "output": "single",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "FitFlow uses your photos to add clothing to your digital closet.",
+          "cameraPermission": "FitFlow uses the camera to photograph clothing for your digital closet."
+        }
+      ]
+    ],
+    "scheme": "fitflow",
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

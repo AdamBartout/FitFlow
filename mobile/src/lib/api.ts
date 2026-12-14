@@ -1,0 +1,99 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
+
+function defaultBase(): string {
+  if (process.env.EXPO_PUBLIC_API_URL) return process.env.EXPO_PUBLIC_API_URL.replace(/\/$/, '');
+  if (Platform.OS === 'web') {
+    const host = typeof window !== 'undefined' ? window.location.hostname : 'localhost';
+    return `http://${host || 'localhost'}:8000`;
+  }
+  // Expo Go on a phone: the API runs on the same computer as the dev server.
+  const host = Constants.expoConfig?.hostUri?.split(':')[0] ?? 'localhost';
+  return `http://${host}:8000`;
+}
+
+export const API_URL = defaultBase();
+const TOKEN_KEY = 'fitflow.token';
+let token: string | null = null;
+
+export async function loadToken() {
+  token = await AsyncStorage.getItem(TOKEN_KEY);
+  return token;
+}
+export async function setToken(t: string | null) {
+  token = t;
+  if (t) await AsyncStorage.setItem(TOKEN_KEY, t);
+  else await AsyncStorage.removeItem(TOKEN_KEY);
+}
+
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+// Story 117: every failure becomes a sentence a person can act on.
+function friendly(status: number, detail: unknown): string {
+  if (typeof detail === 'string') return detail;
+  if (Array.isArray(detail) && detail[0]?.msg) {
+    const d = detail[0];
+    const field = Array.isArray(d.loc) ? d.loc[d.loc.length - 1] : 'value';
+    return `Please check the ${field}: ${String(d.msg).replace(/^Value error, /, '')}.`;
+  }
+  if (status === 401) return 'Please sign in again.';
+  if (status >= 500) return 'Something went wrong on our side. Please try again.';
+  return 'That did not work. Please try again.';
+}
+
+export async function api<T = any>(path: string, opts: { method?: string; body?: unknown; form?: FormData } = {}): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  let body: any;
+  if (opts.form) body = opts.form;
+  else if (opts.body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    body = JSON.stringify(opts.body);
+  }
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, { method: opts.method ?? (body ? 'POST' : 'GET'), headers, body });
+  } catch {
+    throw new ApiError(`Can't reach FitFlow at ${API_URL}. Check that the server is running and you're online.`, 0);
+  }
+  const text = await res.text();
+  const data = text ? JSON.parse(text) : null;
+  if (!res.ok) throw new ApiError(friendly(res.status, data?.detail), res.status);
+  return data as T;
+}
+
+export const imageUrl = (path?: string | null) => (path ? `${API_URL}${path}` : undefined);
+
+export type Item = {
+  id: string; name: string; category: string; type?: string; color?: string; secondary_color?: string | null;
+  pattern?: string; material?: string | null; material_confidence?: string; formality?: number | null;
+  brand?: string | null; size?: string | null; notes?: string | null; favorite?: boolean; status?: string;
+  waterproof?: boolean; image_url?: string | null; match?: number; ai?: string;
+};
+export type Outfit = { name: string; item_ids: string[]; accessory_ids: string[]; why: string[]; warnings: string[]; items: Item[]; accessories: Item[] };
+export type Missing = { slot: string; suggestion: string; shop_links: { store: string; url: string }[] };
+export type Weather = { place: string; date: string; temp_max_c: number; temp_min_c: number; precip_prob: number; wind_kmh: number; summary: string };
+export type ChatReply = { conversation_id: string; reply: string; outfits: Outfit[]; missing: Missing[]; weather: Weather | null; dress_code: string; event: { id: string; title: string } | null; ai: string };
+export type EventT = { id: string; title: string; start: string; location?: string | null; dress_code?: string | null; notes?: string | null; source: string; weather?: Weather | null; outfit_id?: string | null };
+export type Prefs = {
+  accessories: boolean; accessory_types: string[]; use_weather: boolean; use_fabric: boolean; use_color: boolean;
+  use_color_heat: boolean; color_mode: 'strict' | 'gentle'; use_trends: boolean; priority: 'comfort' | 'balance' | 'appearance';
+  favorite_colors: string[]; avoid_colors: string[]; brands: string[]; excluded_brands: string[]; budget: number | null;
+};
+export type User = { id: string; email: string; name: string; onboarded: boolean; prefs: Prefs;
+  profile: { city?: string | null; height_cm?: number | null; sizes?: Record<string, string>; styles?: string[]; modesty?: string | null; notes?: string | null } };
+
+export async function uploadPhoto(asset: { uri: string; file?: File; fileName?: string | null; mimeType?: string | null }, hint?: string) {
+  const form = new FormData();
+  if (Platform.OS === 'web' && asset.file) form.append('photo', asset.file);
+  else form.append('photo', { uri: asset.uri, name: asset.fileName ?? 'item.jpg', type: asset.mimeType ?? 'image/jpeg' } as any);
+  if (hint) form.append('hint', hint);
+  return api<Item>('/closet', { form });
+}

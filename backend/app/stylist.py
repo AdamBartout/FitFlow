@@ -8,6 +8,7 @@ import re
 from urllib.parse import quote_plus
 
 from . import colors as C
+from . import units as U
 
 CATEGORIES = ["top", "bottom", "dress", "outerwear", "shoes", "accessory"]
 
@@ -73,10 +74,10 @@ def _weather_notes(outfit: list[dict], weather: dict | None, prefs: dict) -> tup
         name = it.get("name") or it.get("type") or it.get("category")
         if use_fabric and hot and m in WARM:
             score -= 0.4
-            warn.append(f"{name} is {m}, which may feel too warm at {t:.0f}°C; a cotton or linen piece breathes better.")
+            warn.append(f"{name} is {m}, which may feel too warm at {U.temp(t, prefs)}; a cotton or linen piece breathes better.")
         if use_fabric and hot and m in BREATHABLE:
             score += 0.15
-            why.append(f"{name} is {m}, a breathable choice for {t:.0f}°C.")
+            why.append(f"{name} is {m}, a breathable choice for {U.temp(t, prefs)}.")
         if use_fabric and rain and m in RAIN_BAD:
             score -= 0.4
             warn.append(f"Rain is likely; {m} on the {name} can stain or get damaged. Pick a water-friendly option if you can.")
@@ -88,9 +89,9 @@ def _weather_notes(outfit: list[dict], weather: dict | None, prefs: dict) -> tup
     has_outer = any(i["category"] == "outerwear" for i in outfit)
     if cold and not has_outer:
         score -= 0.5
-        warn.append(f"It will be about {t:.0f}°C; add a jacket or warm layer.")
+        warn.append(f"It will be about {U.temp(t, prefs)}; add a jacket or warm layer.")
     if cold and has_outer:
-        why.append(f"The outer layer keeps you warm at {t:.0f}°C and can come off indoors.")
+        why.append(f"The outer layer keeps you warm at {U.temp(t, prefs)} and can come off indoors.")
     if rain and any(i.get("waterproof") for i in outfit):
         score += 0.4
         why.append("The waterproof layer keeps you dry with rain likely.")

@@ -3,7 +3,9 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Modal, ScrollView, Text, View } from 'react-native';
 import { Banner, Button, Card, Chip, Empty, Field, Screen, Segmented, s } from '@/components/ui';
-import { api, EventT, Weather } from '@/lib/api';
+import { api, EventT, Prefs, Weather } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import { clock, parseClock, speed, tempRange } from '@/lib/units';
 import { confirm, notify } from '@/lib/confirm';
 import { colors, font, space } from '@/lib/theme';
 
@@ -23,6 +25,8 @@ function rangeFor(r: Range): { start: Date; end: Date } {
 
 // Demo step 5 (link a calendar) + 6 (weather), stories 20-29.
 export default function Calendar() {
+  const { user } = useAuth();
+  const units = user?.prefs;
   const [range, setRange] = useState<Range>('week');
   const [events, setEvents] = useState<EventT[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -82,10 +86,10 @@ export default function Calendar() {
                 <View style={{ flex: 1 }}>
                   <Text style={[s.body, { fontWeight: '700' }]}>{e.title}</Text>
                   <Text style={s.muted}>
-                    {new Date(e.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                    {clock(new Date(e.start), units)}
                     {e.location ? ` · ${e.location}` : ''} · {e.dress_code}{e.source === 'ics' ? ' · linked calendar' : ''}
                   </Text>
-                  <WeatherLine w={e.weather} hasPlace={!!e.location} past={range === 'past'} />
+                  <WeatherLine w={e.weather} hasPlace={!!e.location} past={range === 'past'} units={units} />
                   {e.outfit_id ? <Text style={[s.hint, { color: colors.accentDark }]}><Ionicons name="checkmark-circle" /> Outfit planned (see History)</Text> : null}
                 </View>
               </View>
@@ -100,25 +104,25 @@ export default function Calendar() {
           ))}
         </View>
       ))}
-      <EventForm value={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />
+      <EventForm value={editing} units={units} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />
       <LinkCalendar open={linkOpen} onClose={() => setLinkOpen(false)} onDone={() => { setLinkOpen(false); load(); }} />
     </Screen>
   );
 }
 
-function WeatherLine({ w, hasPlace, past }: { w?: Weather | null; hasPlace: boolean; past: boolean }) {
+function WeatherLine({ w, hasPlace, past, units }: { w?: Weather | null; hasPlace: boolean; past: boolean; units?: Prefs }) {
   if (past) return null;
   if (!hasPlace) return <Text style={s.hint}>Add a location to see the forecast.</Text>;
   if (!w) return <Text style={s.hint}>Forecast appears within 16 days of the event.</Text>;
   const icon = w.precip_prob >= 50 ? 'rainy-outline' : w.summary.includes('clear') ? 'sunny-outline' : 'partly-sunny-outline';
   return (
     <Text style={{ fontSize: font.sm, color: colors.ink, marginTop: 4 }}>
-      <Ionicons name={icon} size={14} color={colors.accentDark} /> {Math.round(w.temp_min_c)}–{Math.round(w.temp_max_c)}°C · {w.summary} · {w.precip_prob}% rain
+      <Ionicons name={icon} size={14} color={colors.accentDark} /> {tempRange(w.temp_min_c, w.temp_max_c, units)} · {w.summary} · {w.precip_prob}% rain · wind {speed(w.wind_kmh, units)}
     </Text>
   );
 }
 
-function EventForm({ value, onClose, onSaved }: { value: EventT | 'new' | null; onClose: () => void; onSaved: () => void }) {
+function EventForm({ value, units, onClose, onSaved }: { value: EventT | 'new' | null; units?: Prefs; onClose: () => void; onSaved: () => void }) {
   const editing = value && value !== 'new' ? value : null;
   const start = editing ? new Date(editing.start) : new Date(Date.now() + 864e5);
   const [title, setTitle] = useState('');
@@ -134,18 +138,19 @@ function EventForm({ value, onClose, onSaved }: { value: EventT | 'new' | null; 
     setOpened(key);
     setTitle(editing?.title ?? '');
     setDate(isoDate(start));
-    setTime(editing ? `${pad(start.getHours())}:${pad(start.getMinutes())}` : '18:00');
+    setTime(clock(editing ? start : new Date(2000, 0, 1, 18, 0), units));
     setLocation(editing?.location ?? '');
     setCode(editing?.dress_code ?? null);
     setError(null);
   }
   const save = async () => {
     setError(null);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{1,2}:\d{2}$/.test(time)) return setError('Use a date like 2026-12-18 and a time like 18:30.');
-    const [hh, mm] = time.split(':');
+    const hm = parseClock(time);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !hm) return setError(`Use a date like 2026-12-18 and a time like ${units?.time_format === '12h' ? '6:30 PM' : '18:30'}.`);
+    const [hh, mm] = hm;
     setBusy(true);
     try {
-      const body = { title, start: `${date}T${pad(Number(hh))}:${mm}:00`, location: location || null, dress_code: code };
+      const body = { title, start: `${date}T${pad(hh)}:${pad(mm)}:00`, location: location || null, dress_code: code };
       await api(editing ? `/events/${editing.id}` : '/events', { method: editing ? 'PATCH' : 'POST', body });
       onSaved();
     } catch (e: any) {
@@ -170,7 +175,7 @@ function EventForm({ value, onClose, onSaved }: { value: EventT | 'new' | null; 
           </View>
           <View style={{ flexDirection: 'row', gap: space(2) }}>
             <View style={{ flex: 3 }}><Field label="Date (YYYY-MM-DD)" value={date} onChangeText={setDate} /></View>
-            <View style={{ flex: 2 }}><Field label="Time (24h)" value={time} onChangeText={setTime} /></View>
+            <View style={{ flex: 2 }}><Field label={units?.time_format === '12h' ? 'Time (e.g. 6:30 PM)' : 'Time (24h)'} value={time} onChangeText={setTime} /></View>
           </View>
           <Field label="Location (city, for the forecast)" value={location} onChangeText={setLocation} placeholder="Chicago" />
           <Text style={s.label}>Dress code</Text>

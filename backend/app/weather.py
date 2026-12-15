@@ -63,8 +63,10 @@ def forecast(place: str, when: dt.datetime | dt.date | None = None) -> dict | No
         return None
 
 
-def describe(w: dict | None) -> str:
+def describe(w: dict | None, prefs: dict | None = None) -> str:
+    from . import units as U
+
     if not w:
         return "Weather unavailable for that place or date."
-    return (f"{w['place']} on {w['date']}: {w['summary']}, {w['temp_min_c']:.0f}–{w['temp_max_c']:.0f}°C, "
-            f"{w['precip_prob']}% chance of rain, wind up to {w['wind_kmh']:.0f} km/h.")
+    return (f"{w['place']} on {w['date']}: {w['summary']}, {U.temp_range(w['temp_min_c'], w['temp_max_c'], prefs)}, "
+            f"{w['precip_prob']}% chance of rain, wind up to {U.speed(w['wind_kmh'], prefs)}.")

@@ -179,3 +179,27 @@ def test_rain_prefers_the_waterproof_layer(client):
     r = client.post("/chat", headers=h, json={"message": "business casual meeting tomorrow"}).json()
     top = r["outfits"][0]
     assert any(i["name"] == "Olive rain jacket" for i in top["items"]), "80% rain: the first outfit should use the rain jacket"
+
+
+def test_units_follow_settings(client):
+    h = auth(client, "units@example.com")
+    client.put("/me", headers=h, json={"prefs": {"temp_unit": "F", "speed_unit": "mph", "time_format": "12h", "length_unit": "in"}})
+    j = client.get("/me", headers=h).json()["prefs"]
+    assert (j["temp_unit"], j["speed_unit"], j["time_format"], j["length_unit"]) == ("F", "mph", "12h", "in")
+    for hint, cat in (("t-shirt", "top"), ("jeans", "bottom"), ("sneakers", "shoes")):
+        client.post("/closet", headers=h, files={"photo": ("x.png", garment_png(cat, "navy"), "image/png")}, data={"hint": hint})
+    r = client.post("/chat", headers=h, json={"message": "casual lunch in Chicago tomorrow"}).json()
+    text = r["reply"] + " ".join(w for o in r["outfits"] for w in o["warnings"] + o["why"])
+    assert "43°F" in text and "19 mph" in text, text   # 6°C max, 30 km/h wind
+    assert "°C" not in text and "km/h" not in text
+    assert client.put("/me", headers=h, json={"prefs": {"temp_unit": "K"}}).status_code == 422
+
+
+def test_units_helpers():
+    import datetime as dt
+    from app import units as U
+    assert U.temp(0, {"temp_unit": "F"}) == "32°F" and U.temp(21.4) == "21°C"
+    assert U.temp_range(1, 6, {"temp_unit": "F"}) == "34–43°F"
+    assert U.speed(100, {"speed_unit": "mph"}) == "62 mph"
+    t = dt.datetime(2026, 12, 18, 18, 30)
+    assert U.clock(t, {"time_format": "12h"}) == "6:30 PM" and U.clock(t) == "18:30"

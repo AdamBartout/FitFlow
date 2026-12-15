@@ -66,7 +66,7 @@ Tools: `list_closet`, `search_closet`, `upcoming_events`, `get_weather`, `sugges
 ## Tests
 
 ```bash
-cd backend && python -m pytest -q        # 19 tests: API, RAG chat, Gemini path (stubbed), MCP over stdio
+cd backend && python -m pytest -q        # 21 tests: API, RAG chat, Gemini path (stubbed), MCP over stdio
 cd mobile && npx tsc --noEmit            # type check
 ```
 

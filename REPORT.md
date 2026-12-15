@@ -4,13 +4,13 @@ Dec 14, 2026 · @Amincsis
 
 ## Summary
 
-FitFlow now has a working demo that runs on iOS, Android and the web, and all six original mockups are fixed for phones. Everything is on branch `fix-mockups-and-expo-demo` in [pull request #1](https://github.com/AdamBartout/FitFlow/pull/1), in 6 commits, ready for the team to review.
+FitFlow now has a working demo that runs on iOS, Android and the web, and all six original mockups are fixed for phones. Everything is on branch `fix-mockups-and-expo-demo` in [pull request #1](https://github.com/AdamBartout/FitFlow/pull/1), in 8 commits, ready for the team to review.
 
 - **Mockups:** a broken merge in login.html is resolved. The three dashboards no longer run off a phone screen and get a labeled bottom tab bar. All tap targets are 44 px or more, no text is under 12 px, and the dark dashboard's dates are readable again.
 - **App:** an Expo app with sign-in, create profile, closet uploads with AI tagging, a stylist chat, a calendar with weather and Outlook, Teams, Google or Apple calendar linking, outfit history and settings.
 - **Backend:** FastAPI with MongoDB as both database and vector database, RAG over the closet and style notes, Gemini on the free tier, and FitFlow's own rules checking every outfit.
 - **MCP server:** lets Claude or any MCP client use FitFlow's closet, calendar, weather and stylist.
-- **Tests:** 19 backend tests pass, the app type-checks, and the full demo was clicked through in a phone-sized browser.
+- **Tests:** 21 backend tests pass, the app type-checks, and the full demo was clicked through in a phone-sized browser.
 - **To do before the demo:** one run with a real Gemini key and Atlas cluster, which the build environment could not reach.
 
 ## One codebase for iOS, Android and web
@@ -125,7 +125,7 @@ Removed from the Expo template: `App.tsx`, `index.ts` (replaced by Expo Router) 
 
 ## New backend (`backend/`)
 
-The backend has 27 API endpoints, 6 MongoDB collections plus photo storage, an MCP server with 5 tools, and 19 passing tests. Passwords are bcrypt hashes and sign-in uses expiring tokens. Every query is limited to the signed-in user, and the Gemini key never leaves the server.
+The backend has 27 API endpoints, 6 MongoDB collections plus photo storage, an MCP server with 5 tools, and 21 passing tests. Passwords are bcrypt hashes and sign-in uses expiring tokens. Every query is limited to the signed-in user, and the Gemini key never leaves the server.
 
 **Endpoints**
 
@@ -160,7 +160,7 @@ The backend has 27 API endpoints, 6 MongoDB collections plus photo storage, an M
 
 **MongoDB collections:** `users`, `items` (with `embedding`), `events`, `outfits`, `chats`, `style_notes` (with `embedding`), plus GridFS `photos`.
 
-**Tests (19, all passing):** sign-up and hashed passwords, profile and settings, upload with color detection, rejecting non-images, semantic closet search, chat outfits built only from owned items, swapping only the shoes, rain warnings, rain jacket preferred in rain, laundry items skipped, empty closet with missing items and store links, events with weather, ICS import and re-import, save, rate and wear outfits, color pairs, account deletion, Gemini output checked by rules (invented item IDs dropped, wool flagged at 30°C), Gemini photo tagging, MCP tools directly and over a real MCP connection.
+**Tests (21, all passing):** sign-up and hashed passwords, profile and settings, upload with color detection, rejecting non-images, semantic closet search, chat outfits built only from owned items, swapping only the shoes, rain warnings, rain jacket preferred in rain, laundry items skipped, empty closet with missing items and store links, events with weather, ICS import and re-import, save, rate and wear outfits, color pairs, account deletion, Gemini output checked by rules (invented item IDs dropped, wool flagged at 30°C), Gemini photo tagging, MCP tools directly and over a real MCP connection.
 
 ## Demo script
 
@@ -217,12 +217,28 @@ npx expo start    # w = web; scan the QR code with Expo Go on iPhone or Android
 
 **Testing done**
 
-- Backend: 19 automated tests pass (`python -m pytest -q`), with no warnings.
+- Backend: 21 automated tests pass (`python -m pytest -q`), with no warnings.
 - App: TypeScript check passes with no errors; the web build compiles.
 - End to end: the web build was driven in a 390 × 844 phone-sized browser against the running API, through create account, create profile, upload, settings, sign out, demo sign-in, chat, save, swap the shoes, calendar, link calendar, event suggestion, closet search and history; then at 1366 px for the sidebar layout. The browser logged no errors.
 - Mockups: measured with a script at 390 px for page width, tap target size and text size, and checked by screenshot at phone and desktop size.
 
 **Not tested live:** the build environment could not reach Google, MongoDB Atlas or Open-Meteo. The Gemini path was tested with a stand-in model response, the weather with a stand-in forecast, and the database with an in-memory MongoDB. One run with real keys before the demo is needed.
+
+## Units setting
+
+Settings now has a Units section, so people can choose between US and metric units. Data is still stored metric and converted only for display. The choice saves as soon as it's tapped.
+
+| Setting | Options | Where it shows |
+| --- | --- | --- |
+| Temperature | Fahrenheit (°F) or Celsius (°C) | Calendar forecasts, stylist replies, weather warnings and reasons |
+| Wind speed | mph or km/h | Calendar forecasts, stylist replies |
+| Time | 12-hour (6:30 PM) or 24-hour (18:30) | Event times; the event form accepts "6:30 PM", "6pm" or "18:30" |
+| Height | Inches or centimeters | Create profile and Edit profile |
+
+- **Server:** new `backend/app/units.py`; the stylist rules, weather summary and Gemini instructions use the user's units. The four settings are part of the account settings (`temp_unit`, `speed_unit`, `time_format`, `length_unit`), and anything other than the listed options is rejected.
+- **App:** new `mobile/src/lib/units.ts`; changes to Settings, Calendar and the profile form.
+- **Default:** metric for existing and new accounts. Each person picks their units once in Settings.
+- **Tests:** 2 new tests check that a chat reply shows °F and mph with no °C or km/h, and that the conversions are right; 21 tests pass. Checked in the browser on Settings, Calendar, the event form, Chat and Edit profile.
 
 ## Known limits and next steps
 

@@ -3,6 +3,7 @@ import { Text, View } from 'react-native';
 import { api, User } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { space, swatch } from '@/lib/theme';
+import { cmToIn, inToCm } from '@/lib/units';
 import { Banner, Button, Card, Chip, Field, ToggleRow, s } from './ui';
 
 const STYLES = ['casual', 'smart casual', 'formal', 'sporty', 'streetwear', 'minimal', 'bold', 'modest'];
@@ -19,7 +20,8 @@ export function ProfileForm({ onDone, submitLabel }: { onDone: () => void; submi
   const p = user!.profile ?? {};
   const [name, setName] = useState(user!.name);
   const [city, setCity] = useState(p.city ?? '');
-  const [height, setHeight] = useState(p.height_cm ? String(p.height_cm) : '');
+  const inches = user!.prefs.length_unit === 'in';
+  const [height, setHeight] = useState(p.height_cm ? String(inches ? cmToIn(p.height_cm) : p.height_cm) : '');
   const [top, setTop] = useState(p.sizes?.top ?? '');
   const [bottom, setBottom] = useState(p.sizes?.bottom ?? '');
   const [shoes, setShoes] = useState(p.sizes?.shoes ?? '');
@@ -45,7 +47,7 @@ export function ProfileForm({ onDone, submitLabel }: { onDone: () => void; submi
         method: 'PUT',
         body: {
           name, onboarded: true,
-          profile: { city: city || null, height_cm: height ? Number(height) : null, sizes, styles, modesty: styles.includes('modest') ? 'modest' : null, notes: notes || null },
+          profile: { city: city || null, height_cm: height ? (inches ? inToCm(Number(height)) : Number(height)) : null, sizes, styles, modesty: styles.includes('modest') ? 'modest' : null, notes: notes || null },
           prefs: { favorite_colors: fav, avoid_colors: avoid, brands, budget: budget ? Number(budget) : null, accessories: acc },
         },
       });
@@ -65,7 +67,7 @@ export function ProfileForm({ onDone, submitLabel }: { onDone: () => void; submi
         <Text style={s.h2}>About you</Text>
         <Field label="Name" value={name} onChangeText={setName} />
         <Field label="Home city (for weather)" value={city} onChangeText={setCity} placeholder="Chicago" />
-        <Field label="Height (cm)" value={height} onChangeText={setHeight} keyboardType="numeric" placeholder="175" />
+        <Field label={inches ? 'Height (inches)' : 'Height (cm)'} value={height} onChangeText={setHeight} keyboardType="numeric" placeholder={inches ? '69' : '175'} />
         <View style={{ flexDirection: 'row', gap: space(2) }}>
           <View style={{ flex: 1 }}><Field label="Top size" value={top} onChangeText={setTop} placeholder="M" /></View>
           <View style={{ flex: 1 }}><Field label="Bottom size" value={bottom} onChangeText={setBottom} placeholder="32" /></View>

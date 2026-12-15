@@ -34,6 +34,22 @@ npx expo start          # press w for web, or scan the QR code with Expo Go on i
 
 Sign in with **demo@fitflow.app / fitflow-demo**, or create an account. On a phone with Expo Go, the app finds the API on your computer automatically (same Wi-Fi). Otherwise set `EXPO_PUBLIC_API_URL` in `mobile/.env`.
 
+## Use it on your phones
+
+If phones can't open the app from your laptop ("There was a problem running the requested project"),
+the laptop or network is blocking them. Run the backend on Render and the app through Expo's tunnel:
+
+1. **Backend on Render (once):** render.com → sign in with GitHub → **New → Blueprint** → choose this repo → **Apply**.
+   Leave `GEMINI_API_KEY` empty or paste your key. When it's live, open `https://<your-service>.onrender.com/health`.
+2. **Point the app at it:** create `mobile/.env` with
+   `EXPO_PUBLIC_API_URL=https://<your-service>.onrender.com`
+3. **Start the app through the tunnel:** `cd mobile` then `npx expo start --tunnel` (say yes if it offers to install a package).
+4. Scan the QR code with Expo Go (iPhone: Camera app; Android: inside Expo Go).
+
+Render's free plan sleeps after 15 minutes without traffic and takes about a minute to wake, so open the app
+a few minutes before a demo. With `MONGODB_URI=memory` the data resets when it sleeps; add your Atlas
+connection string in Render → Environment to keep it.
+
 ## Turn on the real services
 
 | Service | Setting in `backend/.env` | Cost |

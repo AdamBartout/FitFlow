@@ -27,6 +27,9 @@ class Settings:
     fallback_model = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.1-flash-lite")
     embed_model = os.getenv("GEMINI_EMBED_MODEL", "gemini-embedding-2")
     embed_dim = int(os.getenv("EMBED_DIM", "768"))
+    # How much Gemini 3 "thinks" before answering. Less thinking = much faster replies.
+    thinking_chat = os.getenv("GEMINI_THINKING_CHAT", "low")
+    thinking_tagging = os.getenv("GEMINI_THINKING_TAGGING", "minimal")
     jwt_secret = os.getenv("JWT_SECRET", "dev-only-secret-change-me-before-sharing-this-server")
     jwt_hours = int(os.getenv("JWT_HOURS", "168"))
     cors_origins = [o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if o.strip()]

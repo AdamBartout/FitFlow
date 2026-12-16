@@ -32,6 +32,20 @@ def gemini():
     return _client
 
 
+def _generate(g, model: str, contents, level: str, **config):
+    """generate_content with a thinking level; retries once without it if a model doesn't accept that level."""
+    from google.genai import types
+
+    try:
+        cfg = types.GenerateContentConfig(thinking_config=types.ThinkingConfig(thinking_level=level.upper()), **config)
+        return g.models.generate_content(model=model, contents=contents, config=cfg)
+    except Exception as e:
+        if "thinking" not in str(e).lower():
+            raise
+        log.info("Model %s rejected thinking level %s; retrying with its default", model, level)
+        return g.models.generate_content(model=model, contents=contents, config=types.GenerateContentConfig(**config))
+
+
 def mode() -> str:
     return "gemini" if settings.gemini_api_key else "offline"
 
@@ -124,11 +138,8 @@ def describe_item(image: bytes, mime: str, hint: str | None = None) -> dict:
                       + (f"The user says it is: {hint}." if hint else ""))
             for model in (settings.chat_model, settings.fallback_model):
                 try:
-                    r = g.models.generate_content(
-                        model=model,
-                        contents=[types.Part.from_bytes(data=image, mime_type=mime), prompt],
-                        config=types.GenerateContentConfig(response_mime_type="application/json", response_json_schema=ITEM_SCHEMA),
-                    )
+                    r = _generate(g, model, [types.Part.from_bytes(data=image, mime_type=mime), prompt], settings.thinking_tagging,
+                                  response_mime_type="application/json", response_json_schema=ITEM_SCHEMA)
                     data = json.loads(r.text)
                     data["ai"] = model
                     if data.get("color") not in C.PALETTE:
@@ -204,9 +215,8 @@ def chat(context: dict, history: list[dict], message: str) -> dict | None:
         text=f"CONTEXT (JSON):\n{json.dumps(context, default=str)}\n\nUSER: {message}")]))
     for model in (settings.chat_model, settings.fallback_model):
         try:
-            r = g.models.generate_content(model=model, contents=contents, config=types.GenerateContentConfig(
-                system_instruction=SYSTEM, response_mime_type="application/json", response_json_schema=CHAT_SCHEMA,
-                temperature=0.7))
+            r = _generate(g, model, contents, settings.thinking_chat, system_instruction=SYSTEM,
+                          response_mime_type="application/json", response_json_schema=CHAT_SCHEMA)
             data = json.loads(r.text)
             data["ai"] = model
             return data

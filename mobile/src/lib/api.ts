@@ -2,8 +2,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
+// Which FitFlow server the app talks to, in this order:
+// 1. EXPO_PUBLIC_API_URL in mobile/.env (e.g. http://localhost:8000 to test a server on your laptop)
+// 2. expo.extra.apiUrl in app.json (the team's Render server, so phones work on any network)
+// 3. port 8000 on the computer running Expo
 function defaultBase(): string {
   if (process.env.EXPO_PUBLIC_API_URL) return process.env.EXPO_PUBLIC_API_URL.replace(/\/$/, '');
+  const configured = (Constants.expoConfig?.extra as { apiUrl?: string } | undefined)?.apiUrl;
+  if (configured) return configured.replace(/\/$/, '');
   if (Platform.OS === 'web') {
     const host = typeof window !== 'undefined' ? window.location.hostname : 'localhost';
     return `http://${host || 'localhost'}:8000`;

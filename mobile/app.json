@@ -42,6 +42,9 @@
     "scheme": "fitflow",
     "experiments": {
       "typedRoutes": false
+    },
+    "extra": {
+      "apiUrl": "https://fitflow-yl17.onrender.com"
     }
   }
 }

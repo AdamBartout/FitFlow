@@ -37,6 +37,12 @@
           "photosPermission": "FitFlow uses your photos to add clothing to your digital closet.",
           "cameraPermission": "FitFlow uses the camera to photograph clothing for your digital closet."
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "FitFlow uses your location only to check the weather for your outfits."
+        }
       ]
     ],
     "scheme": "fitflow",

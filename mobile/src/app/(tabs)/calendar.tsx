@@ -89,7 +89,7 @@ export default function Calendar() {
                     {clock(new Date(e.start), units)}
                     {e.location ? ` · ${e.location}` : ''} · {e.dress_code}{e.source === 'ics' ? ' · linked calendar' : ''}
                   </Text>
-                  <WeatherLine w={e.weather} hasPlace={!!e.location} past={range === 'past'} units={units} />
+                  <WeatherLine w={e.weather} hasPlace={!!e.location || !!e.weather_at_home} atHome={!!e.weather_at_home} past={range === 'past'} units={units} />
                   {e.outfit_id ? <Text style={[s.hint, { color: colors.accentDark }]}><Ionicons name="checkmark-circle" /> Outfit planned (see History)</Text> : null}
                 </View>
               </View>
@@ -110,14 +110,14 @@ export default function Calendar() {
   );
 }
 
-function WeatherLine({ w, hasPlace, past, units }: { w?: Weather | null; hasPlace: boolean; past: boolean; units?: Prefs }) {
+function WeatherLine({ w, hasPlace, atHome, past, units }: { w?: Weather | null; hasPlace: boolean; atHome?: boolean; past: boolean; units?: Prefs }) {
   if (past) return null;
-  if (!hasPlace) return <Text style={s.hint}>Add a location to see the forecast.</Text>;
+  if (!hasPlace) return <Text style={s.hint}>Add a place to the event, or set your location in Settings, to see the forecast.</Text>;
   if (!w) return <Text style={s.hint}>Forecast appears within 16 days of the event.</Text>;
   const icon = w.precip_prob >= 50 ? 'rainy-outline' : w.summary.includes('clear') ? 'sunny-outline' : 'partly-sunny-outline';
   return (
     <Text style={{ fontSize: font.sm, color: colors.ink, marginTop: 4 }}>
-      <Ionicons name={icon} size={14} color={colors.accentDark} /> {tempRange(w.temp_min_c, w.temp_max_c, units)} · {w.summary} · {w.precip_prob}% rain · wind {speed(w.wind_kmh, units)}
+      <Ionicons name={icon} size={14} color={colors.accentDark} /> {tempRange(w.temp_min_c, w.temp_max_c, units)} · {w.summary} · {w.precip_prob}% rain · wind {speed(w.wind_kmh, units)}{atHome ? ` · at ${w.place}` : ''}
     </Text>
   );
 }

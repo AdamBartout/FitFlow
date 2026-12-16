@@ -78,11 +78,13 @@ export default function Closet() {
         {last ? (
           <View style={[s.row, { marginTop: space(3), backgroundColor: colors.accentSoft, borderRadius: radius.sm, padding: space(3) }]}>
             <ItemThumb item={last} size={56} />
-            <View style={{ flex: 1 }}>
+            <View style={{ flex: 1, minWidth: 160 }}>
               <Text style={s.body}>Added <Text style={{ fontWeight: '700' }}>{last.name}</Text></Text>
               <Text style={s.muted}>{last.category} · {last.color}{last.material ? ` · ${last.material} (${last.material_confidence})` : ' · material unknown'}</Text>
+              <View style={{ alignSelf: 'flex-start', marginTop: 4, marginLeft: -12 }}>
+                <Button small kind="ghost" label="Check details" onPress={() => router.push(`/item/${last.id}`)} />
+              </View>
             </View>
-            <Button small kind="ghost" label="Check details" onPress={() => router.push(`/item/${last.id}`)} />
           </View>
         ) : null}
       </View>

@@ -3,8 +3,9 @@ import { Text, View } from 'react-native';
 import { api, User } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { space, swatch } from '@/lib/theme';
-import { cmToIn, inToCm } from '@/lib/units';
-import { Banner, Button, Card, Chip, Field, ToggleRow, s } from './ui';
+import { cmToFtIn, ftInToCm, prefersImperial } from '@/lib/units';
+import { LocationField, Place } from './LocationField';
+import { Banner, Button, Card, Chip, Field, LabelRow, ToggleRow, UnitInput, UnitToggle, s } from './ui';
 
 const STYLES = ['casual', 'smart casual', 'formal', 'sporty', 'streetwear', 'minimal', 'bold', 'modest'];
 const COLORS = Object.keys(swatch);
@@ -19,12 +20,31 @@ export function ProfileForm({ onDone, submitLabel }: { onDone: () => void; submi
   const { user, setUser } = useAuth();
   const p = user!.profile ?? {};
   const [name, setName] = useState(user!.name);
-  const [city, setCity] = useState(p.city ?? '');
-  const inches = user!.prefs.length_unit === 'in';
-  const [height, setHeight] = useState(p.height_cm ? String(inches ? cmToIn(p.height_cm) : p.height_cm) : '');
+  const [place, setPlace] = useState<Place>({ city: p.city ?? null, lat: p.lat ?? null, lon: p.lon ?? null });
+  // New accounts in the US start in feet and US shoe sizes; anyone can switch with the small toggles.
+  const firstTime = !user!.onboarded;
+  const [hUnit, setHUnit] = useState<'in' | 'cm'>(firstTime && prefersImperial() ? 'in' : user!.prefs.length_unit === 'in' ? 'in' : 'cm');
+  const [ft0, in0] = p.height_cm ? cmToFtIn(p.height_cm) : [0, 0];
+  const [feet, setFeet] = useState(p.height_cm ? String(ft0) : '');
+  const [inches, setInches] = useState(p.height_cm ? String(in0) : '');
+  const [cm, setCm] = useState(p.height_cm ? String(Math.round(p.height_cm)) : '');
   const [top, setTop] = useState(p.sizes?.top ?? '');
   const [bottom, setBottom] = useState(p.sizes?.bottom ?? '');
   const [shoes, setShoes] = useState(p.sizes?.shoes ?? '');
+  const [shoeSystem, setShoeSystem] = useState<'US' | 'EU' | 'UK'>((p.sizes?.shoe_system as 'US' | 'EU' | 'UK') ?? (firstTime && !prefersImperial() ? 'EU' : 'US'));
+
+  // Switching units converts what's already typed instead of clearing it.
+  const switchHeight = (u: 'in' | 'cm') => {
+    if (u === hUnit) return;
+    if (u === 'cm' && (feet || inches)) setCm(String(Math.round(ftInToCm(Number(feet) || 0, Number(inches) || 0))));
+    if (u === 'in' && cm) { const [f, i] = cmToFtIn(Number(cm)); setFeet(String(f)); setInches(String(i)); }
+    setHUnit(u);
+  };
+  const heightCm = (): number | null => {
+    if (hUnit === 'cm') return cm ? Number(cm) : null;
+    if (!feet && !inches) return null;
+    return ftInToCm(Number(feet) || 0, Number(inches) || 0);
+  };
   const [styles, setStyles] = useState<string[]>(p.styles ?? []);
   const [fav, setFav] = useState<string[]>(user!.prefs.favorite_colors ?? []);
   const [avoid, setAvoid] = useState<string[]>(user!.prefs.avoid_colors ?? []);
@@ -39,16 +59,22 @@ export function ProfileForm({ onDone, submitLabel }: { onDone: () => void; submi
     setBusy(true);
     setError(null);
     try {
+      const h = heightCm();
+      if (h !== null && (isNaN(h) || h < 90 || h > 250)) {
+        setError(hUnit === 'in' ? 'Check your height, e.g. 5 ft 10 in.' : 'Check your height, e.g. 178 cm.');
+        return;
+      }
       const sizes: Record<string, string> = {};
       if (top) sizes.top = top;
       if (bottom) sizes.bottom = bottom;
-      if (shoes) sizes.shoes = shoes;
+      if (shoes) { sizes.shoes = shoes; sizes.shoe_system = shoeSystem; }
       const u = await api<User>('/me', {
         method: 'PUT',
         body: {
           name, onboarded: true,
-          profile: { city: city || null, height_cm: height ? (inches ? inToCm(Number(height)) : Number(height)) : null, sizes, styles, modesty: styles.includes('modest') ? 'modest' : null, notes: notes || null },
-          prefs: { favorite_colors: fav, avoid_colors: avoid, brands, budget: budget ? Number(budget) : null, accessories: acc },
+          profile: { city: place.city, lat: place.lat, lon: place.lon, height_cm: heightCm(), sizes, styles, modesty: styles.includes('modest') ? 'modest' : null, notes: notes || null },
+          prefs: { favorite_colors: fav, avoid_colors: avoid, brands, budget: budget ? Number(budget) : null, accessories: acc, length_unit: hUnit,
+                   ...(firstTime && prefersImperial() ? { temp_unit: 'F', speed_unit: 'mph', time_format: '12h' } : {}) },
         },
       });
       setUser(u);
@@ -66,13 +92,30 @@ export function ProfileForm({ onDone, submitLabel }: { onDone: () => void; submi
       <Card>
         <Text style={s.h2}>About you</Text>
         <Field label="Name" value={name} onChangeText={setName} />
-        <Field label="Home city (for weather)" value={city} onChangeText={setCity} placeholder="Chicago" />
-        <Field label={inches ? 'Height (inches)' : 'Height (cm)'} value={height} onChangeText={setHeight} keyboardType="numeric" placeholder={inches ? '69' : '175'} />
+        <View style={{ marginBottom: space(3) }}>
+          <LabelRow label="Height" right={<UnitToggle label="Height units" value={hUnit} onChange={switchHeight} options={[{ value: 'in', label: 'ft / in' }, { value: 'cm', label: 'cm' }]} />} />
+          {hUnit === 'in' ? (
+            <View style={{ flexDirection: 'row', gap: space(2) }}>
+              <View style={{ flex: 1 }}><UnitInput unit="ft" value={feet} onChangeText={setFeet} placeholder="5" keyboardType="number-pad" maxLength={1} accessibilityLabel="Height, feet" /></View>
+              <View style={{ flex: 1 }}><UnitInput unit="in" value={inches} onChangeText={setInches} placeholder="10" keyboardType="number-pad" maxLength={2} accessibilityLabel="Height, inches" /></View>
+            </View>
+          ) : (
+            <UnitInput unit="cm" value={cm} onChangeText={setCm} placeholder="178" keyboardType="number-pad" maxLength={3} accessibilityLabel="Height, centimeters" />
+          )}
+        </View>
         <View style={{ flexDirection: 'row', gap: space(2) }}>
           <View style={{ flex: 1 }}><Field label="Top size" value={top} onChangeText={setTop} placeholder="M" /></View>
           <View style={{ flex: 1 }}><Field label="Bottom size" value={bottom} onChangeText={setBottom} placeholder="32" /></View>
-          <View style={{ flex: 1 }}><Field label="Shoe size" value={shoes} onChangeText={setShoes} placeholder="10" /></View>
         </View>
+        <View>
+          <LabelRow label="Shoe size" right={<UnitToggle label="Shoe size system" value={shoeSystem} onChange={setShoeSystem} options={[{ value: 'US', label: 'US' }, { value: 'EU', label: 'EU' }, { value: 'UK', label: 'UK' }]} />} />
+          <UnitInput unit={shoeSystem} value={shoes} onChangeText={setShoes} placeholder={shoeSystem === 'EU' ? '43' : shoeSystem === 'UK' ? '9' : '10'} maxLength={4} accessibilityLabel={`Shoe size, ${shoeSystem}`} />
+        </View>
+      </Card>
+      <Card>
+        <Text style={s.h2}>Location</Text>
+        <Text style={[s.muted, { marginBottom: space(3) }]}>Used only for the weather, so outfits fit the forecast. Change it any time in Settings.</Text>
+        <LocationField value={place} onChange={setPlace} />
       </Card>
       <Card>
         <Text style={s.h2}>Your style</Text>

@@ -99,6 +99,41 @@ export function Segmented<T extends string>({ options, value, onChange }: { opti
   );
 }
 
+/** A small two- or three-way toggle that sits beside a field label (e.g. ft/in | cm). */
+export function UnitToggle<T extends string>({ options, value, onChange, label }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; label: string }) {
+  return (
+    <View style={s.unitToggle} accessibilityRole="radiogroup" accessibilityLabel={label}>
+      {options.map((o) => (
+        <Pressable key={o.value} onPress={() => onChange(o.value)} hitSlop={{ top: 8, bottom: 8 }} accessibilityRole="radio" accessibilityState={{ checked: o.value === value }}
+          style={[s.unitItem, o.value === value && s.unitActive]}>
+          <Text style={[s.unitText, o.value === value && { color: colors.accentDark, fontWeight: '700' }]}>{o.label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/** A label row with an optional control on the right, e.g. "Height" ··· [ft/in | cm]. */
+export function LabelRow({ label, right }: { label: string; right?: ReactNode }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6, minHeight: 28 }}>
+      <Text style={[s.label, { marginBottom: 0 }]}>{label}</Text>
+      {right}
+    </View>
+  );
+}
+
+/** A number box with its unit written inside on the right: [ 5      ft ]. */
+export function UnitInput({ unit, ...props }: TextInputProps & { unit: string }) {
+  return (
+    <View style={[s.input, { flexDirection: 'row', alignItems: 'center', paddingVertical: 0 }]}>
+      <TextInput placeholderTextColor="#9aa3b0" keyboardType="decimal-pad" {...props}
+        style={{ flex: 1, minWidth: 0, minHeight: MIN_TAP - 2, fontSize: 16, color: colors.ink }} />
+      <Text style={{ fontSize: font.sm, color: colors.muted, marginLeft: 6 }}>{unit}</Text>
+    </View>
+  );
+}
+
 export function Banner({ text, kind = 'error' }: { text: string; kind?: 'error' | 'warn' | 'info' }) {
   const bg = { error: colors.dangerSoft, warn: colors.warnSoft, info: colors.accentSoft }[kind];
   const fg = { error: colors.danger, warn: colors.warn, info: colors.accentDark }[kind];
@@ -159,6 +194,10 @@ export const s = StyleSheet.create({
   segActive: { backgroundColor: colors.panel },
   segText: { fontSize: font.sm, color: colors.muted },
   banner: { borderRadius: radius.sm, padding: space(3), marginBottom: space(3) },
+  unitToggle: { flexDirection: 'row', backgroundColor: '#eef1f5', borderRadius: 8, padding: 2 },
+  unitItem: { minWidth: 44, height: 28, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', borderRadius: 6 },
+  unitActive: { backgroundColor: colors.panel },
+  unitText: { fontSize: font.xs, color: colors.muted },
   thumb: { borderRadius: radius.md, backgroundColor: '#eef1f5', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   thumbName: { flex: 1, fontSize: font.xs, color: colors.ink, fontWeight: '600' },
   statusTag: { position: 'absolute', left: 6, bottom: 6, backgroundColor: '#182230cc', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },

@@ -33,3 +33,20 @@ export function parseClock(text: string): [number, number] | null {
 
 export const cmToIn = (cm: number) => Math.round(cm / 2.54);
 export const inToCm = (inches: number) => Math.round(inches * 2.54 * 10) / 10;
+
+/** 178 cm → [5, 10] */
+export function cmToFtIn(cm: number): [number, number] {
+  const total = Math.round(cm / 2.54);
+  return [Math.floor(total / 12), total % 12];
+}
+export const ftInToCm = (ft: number, inches: number) => Math.round((ft * 12 + inches) * 2.54 * 10) / 10;
+
+/** True when the phone or browser is set to the United States (feet, °F, US shoe sizes). */
+export function prefersImperial(): boolean {
+  try {
+    const loc = Intl.DateTimeFormat().resolvedOptions().locale ?? '';
+    return /[-_](US|LR|MM)\b/i.test(loc) || loc === 'en';
+  } catch {
+    return false;
+  }
+}

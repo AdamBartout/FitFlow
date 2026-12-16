@@ -68,8 +68,7 @@ def seed() -> None:
                 "pattern": "solid", "material": material, "material_confidence": "confirmed", "formality": formality,
                 "waterproof": waterproof, "seasons": [], "status": "clean", "favorite": name == "Navy blazer",
                 "brand": None, "size": None, "notes": None, "photo_id": photo_id, "ai": "demo", "created_at": dt.datetime.now()}
-        item["embedding"] = ai.embed_text(rag.item_text(item))
-        item["embedding_model"] = ai.embed_model_name()
+        item["embedding"], item["embedding_model"] = ai.embed(rag.item_text(item))
         db().items.insert_one(item)
     today = dt.datetime.now().replace(minute=0, second=0, microsecond=0)
     for title, days, hour, loc, code in [("Job interview at Acme", 2, 10, "Chicago", "business casual"),

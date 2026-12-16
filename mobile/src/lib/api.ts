@@ -54,7 +54,7 @@ function friendly(status: number, detail: unknown): string {
   return 'That did not work. Please try again.';
 }
 
-export async function api<T = any>(path: string, opts: { method?: string; body?: unknown; form?: FormData } = {}): Promise<T> {
+export async function api<T = any>(path: string, opts: { method?: string; body?: unknown; form?: FormData; timeoutMs?: number } = {}): Promise<T> {
   const headers: Record<string, string> = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   let body: any;
@@ -64,10 +64,17 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
     body = JSON.stringify(opts.body);
   }
   let res: Response;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 60_000);
   try {
-    res = await fetch(`${API_URL}${path}`, { method: opts.method ?? (body ? 'POST' : 'GET'), headers, body });
-  } catch {
-    throw new ApiError(`Can't reach FitFlow at ${API_URL}. Check that the server is running and you're online.`, 0);
+    res = await fetch(`${API_URL}${path}`, { method: opts.method ?? (body ? 'POST' : 'GET'), headers, body, signal: controller.signal });
+  } catch (e: any) {
+    if (e?.name === 'AbortError') {
+      throw new ApiError('FitFlow is taking too long. If it was idle, the server may be waking up (about a minute); please try again.', 0);
+    }
+    throw new ApiError(`Can't reach FitFlow at ${API_URL}. Check that you're online; if it was idle, wait a minute and try again.`, 0);
+  } finally {
+    clearTimeout(timer);
   }
   const text = await res.text();
   const data = text ? JSON.parse(text) : null;
@@ -87,7 +94,7 @@ export type Outfit = { name: string; item_ids: string[]; accessory_ids: string[]
 export type Missing = { slot: string; suggestion: string; shop_links: { store: string; url: string }[] };
 export type Weather = { place: string; date: string; temp_max_c: number; temp_min_c: number; precip_prob: number; wind_kmh: number; summary: string };
 export type ChatReply = { conversation_id: string; reply: string; outfits: Outfit[]; missing: Missing[]; weather: Weather | null; dress_code: string; event: { id: string; title: string } | null; ai: string };
-export type EventT = { id: string; title: string; start: string; location?: string | null; dress_code?: string | null; notes?: string | null; source: string; weather?: Weather | null; outfit_id?: string | null };
+export type EventT = { id: string; title: string; start: string; location?: string | null; dress_code?: string | null; notes?: string | null; source: string; weather?: Weather | null; weather_at_home?: boolean; outfit_id?: string | null };
 export type Prefs = {
   accessories: boolean; accessory_types: string[]; use_weather: boolean; use_fabric: boolean; use_color: boolean;
   use_color_heat: boolean; color_mode: 'strict' | 'gentle'; use_trends: boolean; priority: 'comfort' | 'balance' | 'appearance';
@@ -95,12 +102,12 @@ export type Prefs = {
   temp_unit: 'C' | 'F'; speed_unit: 'kmh' | 'mph'; time_format: '12h' | '24h'; length_unit: 'cm' | 'in';
 };
 export type User = { id: string; email: string; name: string; onboarded: boolean; prefs: Prefs;
-  profile: { city?: string | null; height_cm?: number | null; sizes?: Record<string, string>; styles?: string[]; modesty?: string | null; notes?: string | null } };
+  profile: { city?: string | null; lat?: number | null; lon?: number | null; height_cm?: number | null; sizes?: Record<string, string>; styles?: string[]; modesty?: string | null; notes?: string | null } };
 
 export async function uploadPhoto(asset: { uri: string; file?: File; fileName?: string | null; mimeType?: string | null }, hint?: string) {
   const form = new FormData();
   if (Platform.OS === 'web' && asset.file) form.append('photo', asset.file);
   else form.append('photo', { uri: asset.uri, name: asset.fileName ?? 'item.jpg', type: asset.mimeType ?? 'image/jpeg' } as any);
   if (hint) form.append('hint', hint);
-  return api<Item>('/closet', { form });
+  return api<Item>('/closet', { form, timeoutMs: 120_000 }); // wake-up + AI tagging can take a while
 }

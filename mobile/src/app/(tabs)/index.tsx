@@ -39,7 +39,7 @@ export default function Chat() {
     setMsgs((m) => [...m, { id: `u${Date.now()}`, role: 'user', text: message }]);
     setBusy(true);
     try {
-      const r = await api<ChatReply>('/chat', { body: { message, conversation_id: conversation, event_id: eventId } });
+      const r = await api<ChatReply>('/chat', { body: { message, conversation_id: conversation, event_id: eventId }, timeoutMs: 120_000 });
       setConversation(r.conversation_id);
       setMsgs((m) => [...m, { id: `a${Date.now()}`, role: 'assistant', text: r.reply, reply: r }]);
     } catch (e: any) {

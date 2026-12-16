@@ -10,7 +10,7 @@ from app.main import app
 
 
 def test_gemini_outfits_are_validated_by_rules(monkeypatch):
-    weather.forecast = lambda place, when=None: {"place": "Chicago", "date": "x", "temp_max_c": 30.0, "temp_min_c": 22.0,
+    weather.forecast = lambda place, when=None, lat=None, lon=None: {"place": "Chicago", "date": "x", "temp_max_c": 30.0, "temp_min_c": 22.0,
                                                  "precip_prob": 0, "wind_kmh": 5, "uv": 8, "summary": "clear", "sunny": True}
     with TestClient(app) as c:
         h = {"Authorization": "Bearer " + c.post("/auth/login", json={"email": DEMO_EMAIL, "password": DEMO_PASSWORD}).json()["token"]}

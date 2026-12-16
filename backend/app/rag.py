@@ -37,17 +37,22 @@ def seed_style_notes() -> None:
     if coll.count_documents({"embedding_model": model}) == len(STYLE_NOTES):
         return
     coll.delete_many({})
-    for title, text in STYLE_NOTES:
-        coll.insert_one({"title": title, "text": text, "embedding": ai.embed_text(f"{title}. {text}"), "embedding_model": model})
+    vectors, used = ai.embed_many([f"{title}. {text}" for title, text in STYLE_NOTES])  # one request, not 27
+    for (title, text), vec in zip(STYLE_NOTES, vectors):
+        coll.insert_one({"title": title, "text": text, "embedding": vec, "embedding_model": used})
 
 
 def reembed_items_if_needed() -> int:
     """If the embedding model changed (e.g. a Gemini key was added), re-embed so vectors are comparable."""
     model = ai.embed_model_name()
     n = 0
-    for it in db().items.find({"embedding_model": {"$ne": model}}):
-        db().items.update_one({"_id": it["_id"]}, {"$set": {"embedding": ai.embed_text(item_text(it)), "embedding_model": model}})
-        n += 1
+    stale = list(db().items.find({"embedding_model": {"$ne": model}}))
+    for i in range(0, len(stale), 50):
+        chunk = stale[i:i + 50]
+        vectors, used = ai.embed_many([item_text(it) for it in chunk])
+        for it, vec in zip(chunk, vectors):
+            db().items.update_one({"_id": it["_id"]}, {"$set": {"embedding": vec, "embedding_model": used}})
+            n += 1
     return n
 
 
@@ -130,8 +135,15 @@ def answer(user: dict, message: str, conversation_id: str | None = None, event_i
     event = db().events.find_one({"_id": ObjectId(event_id), "user_id": uid}) if event_id else find_event(uid, message, now)
     code = stylist.guess_dress_code(message) or (event or {}).get("dress_code") or ctx.get("dress_code") or prefs.get("default_dress_code", "casual")
     when = (event or {}).get("start") or parse_when(message, now) or (dt.datetime.fromisoformat(ctx["when"]) if ctx.get("when") else now)
-    place = (event or {}).get("location") or parse_place(message) or ctx.get("place") or user.get("profile", {}).get("city")
-    wx = W.forecast(place, when) if place and prefs.get("use_weather", True) else None
+    home = user.get("profile", {})
+    place = (event or {}).get("location") or parse_place(message) or ctx.get("place")
+    wx = None
+    if prefs.get("use_weather", True):
+        if place:
+            wx = W.forecast(place, when)
+        elif home.get("lat") is not None or home.get("city"):
+            place = home.get("city")
+            wx = W.forecast(place, when, home.get("lat"), home.get("lon"))
 
     items = list(db().items.find({"user_id": uid, "status": {"$ne": "archived"}}))
     by_id = {str(i["_id"]): i for i in items}

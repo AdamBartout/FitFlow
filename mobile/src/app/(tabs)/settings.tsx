@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
+import { LocationField } from '@/components/LocationField';
 import { Banner, Button, Card, Chip, Screen, Segmented, ToggleRow, s } from '@/components/ui';
 import { api, API_URL, Prefs, User } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -37,6 +38,18 @@ export default function Settings() {
           <Button kind="soft" icon="person-outline" label="Edit profile and sizes" onPress={() => router.push('/profile')} />
           <Button kind="ghost" icon="log-out-outline" label="Sign out" onPress={signOut} />
         </View>
+      </Card>
+      <Card>
+        <Text style={s.h2}>Location</Text>
+        <Text style={[s.muted, { marginBottom: space(3) }]}>Used for the weather when an event has no place of its own.</Text>
+        <LocationField autoSave value={{ city: user.profile.city ?? null, lat: user.profile.lat ?? null, lon: user.profile.lon ?? null }}
+          onChange={async (pl) => {
+            try {
+              setUser(await api<User>('/me', { method: 'PUT', body: { profile: { city: pl.city, lat: pl.lat, lon: pl.lon } } }));
+            } catch (e: any) {
+              setError(e.message);
+            }
+          }} />
       </Card>
       <Card>
         <Text style={s.h2}>Styling advice</Text>

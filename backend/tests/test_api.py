@@ -14,7 +14,7 @@ RAINY_COLD = {"place": "Chicago, Illinois", "date": "2026-12-16", "temp_max_c": 
 
 @pytest.fixture(scope="module")
 def client():
-    weather.forecast = lambda place, when=None: dict(RAINY_COLD)  # no network in tests
+    weather.forecast = lambda place, when=None, lat=None, lon=None: dict(RAINY_COLD)  # no network in tests
     with TestClient(app) as c:
         yield c
 
@@ -203,3 +203,54 @@ def test_units_helpers():
     assert U.speed(100, {"speed_unit": "mph"}) == "62 mph"
     t = dt.datetime(2026, 12, 18, 18, 30)
     assert U.clock(t, {"time_format": "12h"}) == "6:30 PM" and U.clock(t) == "18:30"
+
+
+def test_server_errors_keep_cors_headers(client, monkeypatch):
+    """A failure during upload must reach the browser as a readable error, not 'can't reach FitFlow'."""
+    from app import main
+    h = auth(client, "cors@example.com")
+
+    class Broken:
+        def put(self, *a, **k):
+            raise RuntimeError("simulated storage failure")
+    monkeypatch.setattr(main, "files", lambda: Broken())
+    r = client.post("/closet", headers={**h, "Origin": "https://c-abc.on.expo.app"},
+                    files={"photo": ("a.png", garment_png("top", "navy"), "image/png")})
+    assert r.status_code == 500 and "try again" in r.json()["detail"]
+    assert r.headers.get("access-control-allow-origin") in ("*", "https://c-abc.on.expo.app")
+
+
+def test_big_and_heic_photos_are_shrunk_and_accepted(client):
+    import io
+    from PIL import Image
+    from pillow_heif import register_heif_opener
+    register_heif_opener()
+    h = auth(client, "photos@example.com")
+    big = Image.new("RGB", (4032, 3024), (28, 38, 74))
+    jpg = io.BytesIO(); big.save(jpg, "JPEG", quality=95)
+    heic = io.BytesIO(); big.save(heic, "HEIF")
+    for name, data, mime in (("IMG_1.jpg", jpg.getvalue(), "image/jpeg"), ("IMG_2.HEIC", heic.getvalue(), "image/heic")):
+        r = client.post("/closet", headers=h, files={"photo": (name, data, mime)}, data={"hint": "t-shirt"})
+        assert r.status_code == 200, r.text
+        assert r.json()["color"] == "navy"
+        img = Image.open(io.BytesIO(client.get(r.json()["image_url"]).content))
+        assert max(img.size) == 1280 and img.format == "JPEG"
+
+
+def test_home_location_used_for_weather(client, monkeypatch):
+    calls = []
+    def fake(place, when=None, lat=None, lon=None):
+        calls.append((place, lat, lon))
+        return dict(RAINY_COLD, place=place or "Your location")
+    monkeypatch.setattr(weather, "forecast", fake)
+    h = auth(client, "home@example.com")
+    r = client.put("/me", headers=h, json={"profile": {"city": "Maryville, Missouri", "lat": 40.346, "lon": -94.872}})
+    assert r.json()["profile"]["lat"] == 40.346
+    client.put("/me", headers=h, json={"profile": {"height_cm": 178}})  # partial update keeps the location
+    assert client.get("/me", headers=h).json()["profile"]["city"] == "Maryville, Missouri"
+    start = (dt.datetime.now() + dt.timedelta(days=1)).replace(microsecond=0)
+    e = client.post("/events", headers=h, json={"title": "Class", "start": start.isoformat()}).json()
+    assert e["weather_at_home"] and calls[-1] == ("Maryville, Missouri", 40.346, -94.872)
+    client.post("/chat", headers=h, json={"message": "what should I wear tomorrow?"})
+    assert calls[-1] == ("Maryville, Missouri", 40.346, -94.872)
+    assert client.put("/me", headers=h, json={"profile": {"lat": 200}}).status_code == 422

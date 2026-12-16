@@ -41,8 +41,8 @@ the laptop or network is blocking them. Run the backend on Render and the app th
 
 1. **Backend on Render (once):** render.com → sign in with GitHub → **New → Blueprint** → choose this repo → **Apply**.
    Leave `GEMINI_API_KEY` empty or paste your key. When it's live, open `https://<your-service>.onrender.com/health`.
-2. **Point the app at it:** create `mobile/.env` with
-   `EXPO_PUBLIC_API_URL=https://<your-service>.onrender.com`
+2. **Point the app at it:** set `expo.extra.apiUrl` in `mobile/app.json` to your Render address
+   (already set to the team server, `https://fitflow-yl17.onrender.com`).
 3. **Start the app through the tunnel:** `cd mobile` then `npx expo start --tunnel` (say yes if it offers to install a package).
 4. Scan the QR code with Expo Go (iPhone: Camera app; Android: inside Expo Go).
 

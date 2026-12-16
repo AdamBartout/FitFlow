@@ -27,8 +27,33 @@ def geocode(place: str) -> dict | None:
             "lat": res["latitude"], "lon": res["longitude"]}
 
 
+_CACHE: dict[tuple, tuple[float, dict | None]] = {}
+_TTL = 30 * 60  # forecasts change slowly; reuse them for 30 minutes
+
+
 def forecast(place: str | None, when: dt.datetime | dt.date | None = None,
              lat: float | None = None, lon: float | None = None) -> dict | None:
+    import time
+
+    hour = when.hour if isinstance(when, dt.datetime) else None
+    day = (when.date() if isinstance(when, dt.datetime) else when) or dt.date.today()
+    key = ((place or "").lower(), round(lat, 2) if lat is not None else None, round(lon, 2) if lon is not None else None, day, hour)
+    hit = _CACHE.get(key)
+    if hit and time.time() - hit[0] < _TTL:
+        return dict(hit[1]) if hit[1] else None
+    out = _forecast(place, when, lat, lon)
+    if out is not None:
+        if len(_CACHE) > 500:
+            _CACHE.clear()
+        _CACHE[key] = (time.time(), out)
+    return out
+
+
+_cached_forecast = forecast  # kept for tests, which replace `forecast` with stubs
+
+
+def _forecast(place: str | None, when: dt.datetime | dt.date | None = None,
+              lat: float | None = None, lon: float | None = None) -> dict | None:
     """Daily summary (and the hour of the event when a time is given). None if unknown or beyond 16 days.
     Coordinates (from the phone's location) are used directly; otherwise the place name is looked up."""
     try:

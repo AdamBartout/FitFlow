@@ -1,0 +1,29 @@
+# Render Blueprint: deploys the FitFlow API as a free web service.
+# render.com → New → Blueprint → pick this repo. Render reads this file.
+services:
+  - type: web
+    name: fitflow-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.5
+      # "memory" = demo database that resets whenever Render restarts or sleeps the service.
+      # Replace with your MongoDB Atlas connection string in the Render dashboard to keep data.
+      - key: MONGODB_URI
+        value: memory
+      - key: VECTOR_SEARCH
+        value: local
+      - key: SEED_DEMO
+        value: "1"
+      - key: CORS_ORIGINS
+        value: "*"
+      - key: JWT_SECRET
+        generateValue: true
+      # Optional: paste your free key from https://aistudio.google.com/apikey when Render asks.
+      - key: GEMINI_API_KEY
+        sync: false

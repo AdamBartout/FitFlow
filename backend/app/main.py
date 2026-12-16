@@ -15,7 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, EmailStr, Field
 
-from . import ai, calendar_ics, colors, rag, stylist, weather as W
+from . import ai, calendar_ics, colors, images, rag, stylist, weather as W
 from .auth import check_password, current_user, hash_password, make_token
 from .config import settings
 from .db import db, ensure_indexes, files
@@ -51,14 +51,21 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="FitFlow API", version="0.1.0", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def friendly_errors(request: Request, call_next):
+    """Story 117: an understandable message instead of a stack trace.
+    This runs inside the CORS middleware (added below), so browsers can read the error.
+    A FastAPI exception_handler(Exception) would bypass CORS and look like "can't reach the server"."""
+    try:
+        return await call_next(request)
+    except Exception:
+        log.exception("Unhandled error on %s", request.url.path)
+        return JSONResponse(status_code=500, content={"detail": "Something went wrong on our side. Your data is safe; please try again."})
+
+
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["*"], allow_headers=["*"])
-
-
-@app.exception_handler(Exception)
-async def friendly_errors(request: Request, exc: Exception):
-    """Story 117: an understandable message instead of a stack trace."""
-    log.exception("Unhandled error on %s", request.url.path)
-    return JSONResponse(status_code=500, content={"detail": "Something went wrong on our side. Your data is safe; please try again."})
 
 
 def oid(value: str) -> ObjectId:
@@ -126,6 +133,8 @@ class Profile(BaseModel):
     sizes: dict[str, str] = {}
     measurements: dict[str, float] = {}
     city: str | None = None
+    lat: float | None = Field(None, ge=-90, le=90)
+    lon: float | None = Field(None, ge=-180, le=180)
     styles: list[str] = []
     modesty: str | None = None
     notes: str | None = None
@@ -166,7 +175,9 @@ def update_me(body: ProfileUpdate, user=Depends(current_user)):
     if body.name:
         s["name"] = body.name.strip()
     if body.profile:
-        s["profile"] = body.profile.model_dump()
+        # Only the fields sent are changed, so Settings can update the location alone.
+        for k, v in body.profile.model_dump(exclude_unset=True).items():
+            s[f"profile.{k}"] = v
     if body.prefs:
         for k, v in body.prefs.model_dump(exclude_none=True).items():
             s[f"prefs.{k}"] = v
@@ -194,20 +205,20 @@ def delete_account(user=Depends(current_user)):
 @app.post("/closet")
 async def add_item(photo: UploadFile = File(...), hint: str | None = Form(None), user=Depends(current_user)):
     data = await photo.read()
-    if len(data) > 12 * 1024 * 1024:
-        raise HTTPException(413, "That photo is over 12 MB. Try a smaller one.")
+    if len(data) > 25 * 1024 * 1024:
+        raise HTTPException(413, "That photo is over 25 MB. Try a smaller one.")
     mime = photo.content_type or "image/jpeg"
-    if not mime.startswith("image/"):
-        raise HTTPException(415, "Please upload a photo (JPEG or PNG).")
+    if not (mime.startswith("image/") or mime == "application/octet-stream"):
+        raise HTTPException(415, "Please upload a photo (JPEG, PNG or HEIC).")
     try:
-        tags = ai.describe_item(data, mime, hint)
+        data, mime = images.normalize(data)
     except Exception:
-        raise HTTPException(422, "We couldn't read that image. Try a JPEG or PNG photo.")
+        raise HTTPException(422, "We couldn't read that image. Try a JPEG, PNG or HEIC photo.")
+    tags = ai.describe_item(data, mime, hint)
     photo_id = files().put(data, filename=photo.filename or "item.jpg", metadata={"content_type": mime, "user_id": user["_id"]})
     item = {**tags, "user_id": user["_id"], "photo_id": photo_id, "status": "clean", "favorite": False,
             "brand": None, "size": None, "notes": None, "created_at": now()}
-    item["embedding"] = ai.embed_text(rag.item_text(item))
-    item["embedding_model"] = ai.embed_model_name()
+    item["embedding"], item["embedding_model"] = ai.embed(rag.item_text(item))
     item["_id"] = db().items.insert_one(item).inserted_id
     return rag.public_item(item)
 
@@ -259,8 +270,7 @@ def update_item(item_id: str, body: ItemUpdate, user=Depends(current_user)):
     if not it:
         raise HTTPException(404, "Item not found.")
     it.update(s)
-    s["embedding"] = ai.embed_text(rag.item_text(it))
-    s["embedding_model"] = ai.embed_model_name()
+    s["embedding"], s["embedding_model"] = ai.embed(rag.item_text(it))
     db().items.update_one({"_id": it["_id"]}, {"$set": s})
     return rag.public_item(it)
 
@@ -401,12 +411,16 @@ class EventIn(BaseModel):
     notes: str | None = None
 
 
-def event_out(e: dict, with_weather: bool = False) -> dict:
+def event_out(e: dict, with_weather: bool = False, home: dict | None = None) -> dict:
     out = {"id": str(e["_id"]), "title": e["title"], "start": e["start"], "location": e.get("location"),
            "dress_code": e.get("dress_code"), "notes": e.get("notes"), "source": e.get("source", "manual"),
            "outfit_id": e.get("outfit_id")}
-    if with_weather and e.get("location"):
-        out["weather"] = W.forecast(e["location"], e["start"])
+    if with_weather:
+        if e.get("location"):
+            out["weather"] = W.forecast(e["location"], e["start"])
+        elif home and (home.get("lat") is not None or home.get("city")):
+            out["weather"] = W.forecast(home.get("city"), e["start"], home.get("lat"), home.get("lon"))
+            out["weather_at_home"] = True
     return out
 
 
@@ -415,7 +429,8 @@ def list_events(start: dt.datetime | None = None, end: dt.datetime | None = None
     f: dict = {"user_id": user["_id"]}
     if start or end:
         f["start"] = {k: v for k, v in (("$gte", start), ("$lte", end)) if v}
-    return [event_out(e, weather) for e in db().events.find(f).sort("start", 1)]
+    home = user.get("profile", {})
+    return [event_out(e, weather, home) for e in db().events.find(f).sort("start", 1)]
 
 
 @app.post("/events")
@@ -425,7 +440,7 @@ def add_event(body: EventIn, user=Depends(current_user)):
     doc["dress_code"] = doc["dress_code"] or stylist.guess_dress_code(body.title) or "casual"
     doc.update(user_id=user["_id"], source="manual", created_at=now())
     doc["_id"] = db().events.insert_one(doc).inserted_id
-    return event_out(doc, True)
+    return event_out(doc, True, user.get("profile", {}))
 
 
 @app.patch("/events/{event_id}")
@@ -435,7 +450,7 @@ def update_event(event_id: str, body: EventIn, user=Depends(current_user)):
     r = db().events.find_one_and_update({"_id": oid(event_id), "user_id": user["_id"]}, {"$set": s}, return_document=True)
     if not r:
         raise HTTPException(404, "Event not found.")
-    return event_out(r, True)
+    return event_out(r, True, user.get("profile", {}))
 
 
 @app.delete("/events/{event_id}")
@@ -480,8 +495,10 @@ def link_calendar(body: CalendarLink, user=Depends(current_user)):
 
 
 @app.get("/weather")
-def get_weather(location: str, date: dt.date | None = None):
-    w = W.forecast(location, date)
+def get_weather(location: str | None = None, date: dt.date | None = None, lat: float | None = None, lon: float | None = None):
+    if not location and (lat is None or lon is None):
+        raise HTTPException(400, "Give a place name or coordinates.")
+    w = W.forecast(location, date, lat, lon)
     if not w:
         raise HTTPException(404, "No forecast for that place and date (forecasts reach 16 days ahead).")
     return w

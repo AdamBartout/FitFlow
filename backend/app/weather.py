@@ -27,10 +27,15 @@ def geocode(place: str) -> dict | None:
             "lat": res["latitude"], "lon": res["longitude"]}
 
 
-def forecast(place: str, when: dt.datetime | dt.date | None = None) -> dict | None:
-    """Daily summary (and the hour of the event when a time is given). None if unknown or beyond 16 days."""
+def forecast(place: str | None, when: dt.datetime | dt.date | None = None,
+             lat: float | None = None, lon: float | None = None) -> dict | None:
+    """Daily summary (and the hour of the event when a time is given). None if unknown or beyond 16 days.
+    Coordinates (from the phone's location) are used directly; otherwise the place name is looked up."""
     try:
-        loc = geocode(place)
+        if lat is not None and lon is not None:
+            loc = {"name": place or "Your location", "lat": lat, "lon": lon}
+        else:
+            loc = geocode(place) if place else None
         if not loc:
             return None
         day = (when.date() if isinstance(when, dt.datetime) else when) or dt.date.today()

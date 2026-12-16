@@ -5,7 +5,7 @@ from pathlib import Path
 
 from app import weather
 
-weather.forecast = lambda place, when=None: {"place": place, "date": "x", "temp_max_c": 10.0, "temp_min_c": 4.0,
+weather.forecast = lambda place, when=None, lat=None, lon=None: {"place": place, "date": "x", "temp_max_c": 10.0, "temp_min_c": 4.0,
                                              "precip_prob": 10, "wind_kmh": 10, "uv": 2, "summary": "cloudy", "sunny": False}
 import mcp_server  # noqa: E402
 

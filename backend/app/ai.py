@@ -23,8 +23,12 @@ def gemini():
         return None
     if _client is None:
         from google import genai
+        from google.genai import types
 
-        _client = genai.Client(api_key=settings.gemini_api_key)
+        # Free-tier rate limits make the SDK's default retries wait far longer than a phone will.
+        # Fail fast instead; every caller falls back to the offline stylist or embedding.
+        _client = genai.Client(api_key=settings.gemini_api_key, http_options=types.HttpOptions(
+            timeout=20_000, retry_options=types.HttpRetryOptions(attempts=2, initial_delay=1, max_delay=3)))
     return _client
 
 
@@ -59,19 +63,32 @@ def _offline_embed(text: str) -> list[float]:
     return [v / n for v in vec]
 
 
-def embed_text(text: str, is_query: bool = False) -> list[float]:
+def embed_many(texts: list[str], is_query: bool = False) -> tuple[list[list[float]], str]:
+    """Embed several texts in one request. Returns the vectors and the model that made them,
+    so vectors from different models are never mixed in one search."""
     g = gemini()
-    if g:
+    if g and texts:
         try:
             from google.genai import types
 
-            content = f"task: search result | query: {text}" if is_query else f"title: none | text: {text}"
-            r = g.models.embed_content(model=settings.embed_model, contents=content,
+            contents = [f"task: search result | query: {t}" if is_query else f"title: none | text: {t}" for t in texts]
+            r = g.models.embed_content(model=settings.embed_model, contents=contents,
                                        config=types.EmbedContentConfig(output_dimensionality=settings.embed_dim))
-            return list(r.embeddings[0].values)
+            vectors = [list(e.values) for e in r.embeddings]
+            if len(vectors) == len(texts):
+                return vectors, settings.embed_model
         except Exception as e:  # rate limit, network, model renamed
             log.warning("Gemini embedding failed, using offline embedding: %s", e)
-    return _offline_embed(text)
+    return [_offline_embed(t) for t in texts], OFFLINE_EMBED
+
+
+def embed(text: str, is_query: bool = False) -> tuple[list[float], str]:
+    vectors, model = embed_many([text], is_query)
+    return vectors[0], model
+
+
+def embed_text(text: str, is_query: bool = False) -> list[float]:
+    return embed(text, is_query)[0]
 
 
 # ---------- photo tagging (stories 32-34) ----------

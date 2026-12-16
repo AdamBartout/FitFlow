@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Platform } from 'react-native';
 
 // Which FitFlow server the app talks to, in this order:
@@ -104,10 +105,28 @@ export type Prefs = {
 export type User = { id: string; email: string; name: string; onboarded: boolean; prefs: Prefs;
   profile: { city?: string | null; lat?: number | null; lon?: number | null; height_cm?: number | null; sizes?: Record<string, string>; styles?: string[]; modesty?: string | null; notes?: string | null } };
 
+/** Phone photos are 3,000-8,000 px wide. The AI needs about 1,280, so shrink first: uploads get ~10x smaller and faster. */
+async function shrink(uri: string): Promise<string | null> {
+  try {
+    const ref = await ImageManipulator.manipulate(uri, { maxWidth: 1280, maxHeight: 1280 }).renderAsync();
+    const out = await ref.saveAsync({ compress: 0.82, format: SaveFormat.JPEG });
+    return out.uri;
+  } catch {
+    return null; // fall back to the original photo; the server shrinks it too
+  }
+}
+
 export async function uploadPhoto(asset: { uri: string; file?: File; fileName?: string | null; mimeType?: string | null }, hint?: string) {
   const form = new FormData();
-  if (Platform.OS === 'web' && asset.file) form.append('photo', asset.file);
-  else form.append('photo', { uri: asset.uri, name: asset.fileName ?? 'item.jpg', type: asset.mimeType ?? 'image/jpeg' } as any);
+  const small = await shrink(asset.uri);
+  if (Platform.OS === 'web') {
+    if (small) form.append('photo', await (await fetch(small)).blob(), 'item.jpg');
+    else if (asset.file) form.append('photo', asset.file);
+  } else if (small) {
+    form.append('photo', { uri: small, name: 'item.jpg', type: 'image/jpeg' } as any);
+  } else {
+    form.append('photo', { uri: asset.uri, name: asset.fileName ?? 'item.jpg', type: asset.mimeType ?? 'image/jpeg' } as any);
+  }
   if (hint) form.append('hint', hint);
   return api<Item>('/closet', { form, timeoutMs: 120_000 }); // wake-up + AI tagging can take a while
 }
